@@ -19,7 +19,7 @@
        (root (find-if (lambda (d) (probe-file (merge-pathnames "cl-nostr/cl-nostr.asd" d))) candidates)))
   (unless root (error "modus-lisp libraries not found; set MODUS_LISP (tried ~{~A~^, ~})" candidates))
   ;; json-simple: cl-nostr's JSON library after its move off jzon (optional here)
-  (dolist (lib '("natrium" "secp256k1-fast" "seal" "cl-nostr" "json-simple"))
+  (dolist (lib '("natrium" "secp256k1-fast" "seal" "cl-nostr" "json-simple" "cl-transport"))
     (let ((dir (merge-pathnames (concatenate 'string lib "/") root)))
       (when (probe-file dir) (push dir asdf:*central-registry*))))
   (push here asdf:*central-registry*))

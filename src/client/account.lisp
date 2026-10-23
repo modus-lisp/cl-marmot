@@ -34,10 +34,25 @@ bytes can be on the wire (publish-lifecycle.md 'Restart')."
 (defun account-npub (acct) (npub-encode (account-pubkey acct)))
 
 (defun make-account-from-secret (sk &key relays)
-  (make-account :sk sk :pubkey (secp256k1-xonly-pubkey sk) :relays relays))
+  "An account for the Nostr secret SK (32 bytes).  The account keeps its OWN pooled
+fixed copy (returned to the pool when the account is dropped, or by ACCOUNT-WIPE);
+the caller wipes or frees SK."
+  (let ((mine (gossamer:pooled-copy sk)))
+    (handler-case
+        (gossamer:own (make-account :sk mine :pubkey (secp256k1-xonly-pubkey mine) :relays relays) mine)
+      (error (e) (gossamer:free mine) (error e)))))
+
+(defun account-wipe (acct)
+  "Wipe ACCT's secret key and return it to the pool.  ACCT cannot sign afterwards."
+  (when (account-sk acct)
+    (gossamer:disown acct)
+    (gossamer:free (account-sk acct))
+    (setf (account-sk acct) nil))
+  acct)
 
 (defun new-account (&key relays)
-  (make-account-from-secret (generate-nostr-key) :relays relays))
+  (let ((sk (generate-nostr-key)))
+    (unwind-protect (make-account-from-secret sk :relays relays) (gossamer:free sk))))
 
 ;;; Relays: one cl-nostr pool per relay set, created on first use.  A publish
 ;;; succeeds when at least one relay ACKs (publish-lifecycle.md); results come

@@ -124,11 +124,14 @@ fresh ephemeral key."
   (let* ((nonce (random-octets 12))
          (ct (chacha20-poly1305-encrypt (group-event-key mls) nonce mls-message-octets (make-octets 0)))
          (gid (group-routing mls)))
-    (make-signed-event (generate-nostr-key)
-                       :kind 445
-                       :content (octets->base64 (concat-octets nonce ct))
-                       :tags (append (list (list "h" (octets->hex gid)))
-                                     (and expiration (list (list "expiration" (format nil "~D" expiration))))))))
+    (let ((eph (generate-nostr-key)))   ; a fresh ephemeral signer, freed once used
+      (unwind-protect
+           (make-signed-event eph
+                              :kind 445
+                              :content (octets->base64 (concat-octets nonce ct))
+                              :tags (append (list (list "h" (octets->hex gid)))
+                                            (and expiration (list (list "expiration" (format nil "~D" expiration))))))
+        (gossamer:free eph)))))
 
 (defun %validate-445-shape (ev)
   (unless (= (ev:event-kind ev) 445) (marmot-fail "not kind 445"))

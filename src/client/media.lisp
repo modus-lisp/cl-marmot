@@ -48,8 +48,8 @@ locator URL (the server's descriptor url, else server_root/hash)."
           (push (format nil "~A: not contacted (loopback)" server) failures)
           (handler-case
               (multiple-value-bind (hash descriptor url)
-                  (blossom:blossom-upload server ciphertext (%keypair (account-sk acct))
-                                          :timeout (%blossom-timeout))
+                  (%with-keypair (kp (account-sk acct))
+                    (blossom:blossom-upload server ciphertext kp :timeout (%blossom-timeout)))
                 (declare (ignore hash))
                 (let ((given (and (hash-table-p descriptor) (gethash "url" descriptor))))
                   (return-from %upload-blob

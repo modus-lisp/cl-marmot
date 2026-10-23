@@ -97,8 +97,14 @@ input), as RFC 9180 requires of DHKEM."
 (defun %secp-n () (secp256k1-fast:secp-init) secp256k1-fast:*secp256k1-n*)
 
 (defun secp256k1-valid-seckey-p (sk)
+  "SK is 32 bytes in [1, n-1].  A value predicate: it answers for a heap vector too
+(by plain arithmetic -- such a key is already exposed), but signing and deriving
+refuse anything that is not in FIXED memory, so import a key once with
+FIXED:POOLED-COPY.  A fixed key is checked in constant time."
   (and (typep sk '(vector (unsigned-byte 8))) (= (length sk) 32)
-       (< 0 (octets->int-be sk) (%secp-n))))
+       (if (gossamer:fixed-p sk)
+           (secp256k1-fast:seckey-valid-p sk)
+           (< 0 (octets->int-be sk) (%secp-n)))))
 
 (defun secp256k1-valid-xonly-p (pk)
   (and (typep pk '(vector (unsigned-byte 8))) (= (length pk) 32)
@@ -107,11 +113,11 @@ input), as RFC 9180 requires of DHKEM."
 
 (defun secp256k1-xonly-pubkey (sk)
   (unless (secp256k1-valid-seckey-p sk) (crypto-fail "invalid secp256k1 secret key"))
-  (coerce-octets (secp256k1-fast.schnorr:pubkey-xonly (octets->int-be sk))))
+  (coerce-octets (secp256k1-fast.schnorr:pubkey-xonly sk)))
 
 (defun bip340-sign (sk message &optional (aux (random-octets 32)))
   (unless (secp256k1-valid-seckey-p sk) (crypto-fail "invalid secp256k1 secret key"))
-  (coerce-octets (secp256k1-fast.schnorr:schnorr-sign (octets->int-be sk) (ensure-octets message)
+  (coerce-octets (secp256k1-fast.schnorr:schnorr-sign sk (ensure-octets message)
                                                       (ensure-octets aux))))
 
 (defun bip340-verify (pk message signature)

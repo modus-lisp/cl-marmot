@@ -112,3 +112,8 @@ system's source directory."
           ((and asdf-dir (fboundp asdf-dir))
            (namestring (merge-pathnames "test/fixtures/" (funcall asdf-dir "cl-marmot"))))
           (t (error "set CL_MARMOT_ROOT to the cl-marmot checkout")))))
+
+(defun fk (bytes)
+  "The test secret key BYTES (a PUBLIC test value) as the fixed buffer the signers
+take.  Tests only."
+  (gossamer:pooled-copy bytes))

@@ -102,7 +102,9 @@ KeyPackage to RELAYS.  NSEC imports an existing key.  Returns an open CLIENT."
   (unless relays (error 'marmot-error :message "an account needs at least one relay"))
   (let ((client (%open home (lambda (h) (declare (ignore h))
                               (if nsec
-                                  (cl-marmot::make-account-from-secret (cl-marmot::nsec-decode nsec) :relays relays)
+                                  (let ((sk (cl-marmot::nsec-decode nsec)))   ; heap: wiped once copied
+                                    (unwind-protect (cl-marmot::make-account-from-secret sk :relays relays)
+                                      (fill sk 0)))
                                   (cl-marmot::new-account :relays relays))))))
     (%locked (client)
       (cl-marmot::setup-account (client-account client) :name name)

@@ -197,7 +197,8 @@
 
 (defun sexp->account (s)
   (unless (eql (getf s :version) 1) (error "unknown account file version ~S" (getf s :version)))
-  (let ((acct (make-account-from-secret (%o (getf s :sk)) :relays (getf s :relays))))
+  (let ((acct (let ((sk (%o (getf s :sk))))      ; decoded onto the heap: wiped once copied
+                (unwind-protect (make-account-from-secret sk :relays (getf s :relays)) (fill sk 0)))))
     (setf (account-key-packages acct)
           (mapcar (lambda (e)
                     (list :bundle (make-key-package-bundle

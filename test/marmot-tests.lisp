@@ -4,7 +4,7 @@
 
 (deftest identity-proof-vector ()
   ;; app-components/account-identity-proof-v2.md signing test vector
-  (let ((proof (make-identity-proof (int->octets-be 3 32)
+  (let ((proof (make-identity-proof (fk (int->octets-be 3 32))
                                     (hex "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
                                     :created-at 1700000000)))
     ;; BIP-340 signing uses fresh aux randomness, so compare the fixed parts and verify

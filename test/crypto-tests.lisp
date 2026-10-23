@@ -414,16 +414,16 @@
   (loop for (index sk pk aux msg sig expected comment) in *%ct-bip340-vectors*
         do (let ((pk (hex pk)) (msg (hex msg)) (sig (hex sig)))
              (when (plusp (length sk))
-               (is-hex (string-downcase (octets->hex pk)) (secp256k1-xonly-pubkey (hex sk))
+               (is-hex (string-downcase (octets->hex pk)) (secp256k1-xonly-pubkey (fk (hex sk)))
                        (format nil "BIP-340 row ~D public key" index))
-               (is-hex (octets->hex sig) (bip340-sign (hex sk) msg (hex aux))
+               (is-hex (octets->hex sig) (bip340-sign (fk (hex sk)) msg (hex aux))
                        (format nil "BIP-340 row ~D signature" index)))
              (is (eq expected (bip340-verify pk msg sig))
                  (format nil "BIP-340 row ~D verify => ~A (~A)" index expected comment)))))
 
 (deftest bip340-marmot-fixture ()
   ;; The Marmot fixture: secret key 3, all-zero aux.
-  (let ((sk (int->octets-be 3 32))
+  (let ((sk (fk (int->octets-be 3 32)))
         (msg (hex "b7e9a15dd85990fb0f49c33db3cc9875f73986207b038404ceb6b7fec4e0af6b")))
     (is-hex "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
             (secp256k1-xonly-pubkey sk))
@@ -433,7 +433,7 @@
                        (hex "c5315d3c85b9d4907cb03395a2a97b3ba2eab393f8e45b13a5d5233acedac60a51d2a295e1b1b5ee372d18a49bdb8041a7dba9dedce722c7c6f712f78bbdfb5d")))))
 
 (deftest bip340-random-and-malformed ()
-  (let* ((sk (loop for k = (random-octets 32) when (secp256k1-valid-seckey-p k) return k))
+  (let* ((sk (loop for k = (fk (random-octets 32)) when (secp256k1-valid-seckey-p k) return k))
          (pk (secp256k1-xonly-pubkey sk))
          (msg (random-octets 32))
          (sig (bip340-sign sk msg)))
@@ -499,12 +499,12 @@
 (deftest secp256k1-ecdh-nip44 ()
   ;; NIP-44 conversation keys through cl-nostr (ECDH over secp256k1-fast)
   (loop for (sec pub ck) in *%ct-nip44-conversation-keys*
-        do (is-hex ck (nip44:conversation-key (octets->int-be (hex sec)) (hex pub))
+        do (is-hex ck (nip44:conversation-key (fk (hex sec)) (hex pub))
                    (format nil "NIP-44 conversation key for ~A" sec)))
   (dotimes (i 3)
     (let ((a (generate-nostr-key)) (b (generate-nostr-key)))
-      (is (octets= (nip44:conversation-key (octets->int-be a) (secp256k1-xonly-pubkey b))
-                   (nip44:conversation-key (octets->int-be b) (secp256k1-xonly-pubkey a)))
+      (is (octets= (nip44:conversation-key a (secp256k1-xonly-pubkey b))
+                   (nip44:conversation-key b (secp256k1-xonly-pubkey a)))
           "ECDH symmetry")))
   (signals error (nip44:conversation-key 1 (hex "eefdea4cdb677750a420fee807eacf21eb9898ae79b9768766e4faa04a2d4a34"))
            "a public key that is not on the curve"))

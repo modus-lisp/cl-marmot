@@ -21,9 +21,15 @@
 ;;; Keys
 
 (defun generate-nostr-key ()
-  (coerce-octets (k:keypair-secret-key (k:generate-keypair))))
+  "A fresh Nostr secret key as a POOLED fixed 32-byte buffer; FIXED:FREE it (or hand
+it to an owner)."
+  (let ((sk (gossamer:acquire :octets 32)))
+    (loop (natrium:random-bytes-into sk) (when (secp256k1-fast:seckey-valid-p sk) (return sk)))))
 
-(defun %keypair (sk) (k:keypair-from-secret (ensure-octets sk)))
+(defmacro %with-keypair ((kp sk) &body body)
+  "Bind KP to a cl-nostr keypair for the fixed secret SK (a pooled copy), wiped after."
+  `(let ((,kp (k:keypair-from-secret ,sk)))
+     (unwind-protect (progn ,@body) (k:keypair-wipe ,kp))))
 
 ;;; Construction
 
@@ -40,7 +46,7 @@ event).  PUBKEY may be octets or hex."
     e))
 
 (defun make-signed-event (sk &key (created-at (unix-time)) kind (tags '()) (content ""))
-  (ev:build-event (%keypair sk) kind content :tags tags :created-at created-at))
+  (%with-keypair (kp sk) (ev:build-event kp kind content :tags tags :created-at created-at)))
 
 (defun verify-event (e) (and (ignore-errors (ev:verify-event e)) t))
 
@@ -127,12 +133,12 @@ or does not have exactly one value."
 
 (defun gift-wrap (rumor author-sk recipient-pubkey-hex)
   "Wrap the unsigned RUMOR (authored by AUTHOR-SK's key) for RECIPIENT."
-  (nip59:wrap-rumor (%keypair author-sk) recipient-pubkey-hex (ev:event-kind rumor) (ev:event-content rumor)
+  (nip59:wrap-rumor author-sk recipient-pubkey-hex (ev:event-kind rumor) (ev:event-content rumor)
                     :tags (ev:event-tags rumor) :created-at (ev:event-created-at rumor)))
 
 (defun gift-unwrap (wrap my-sk)
   "Returns (values rumor seal); signals NOSTR-ERROR on any failure."
-  (handler-case (nip59:unwrap-rumor (%keypair my-sk) wrap)
+  (handler-case (nip59:unwrap-rumor my-sk wrap)
     (error (c) (nostr-fail "~A" c))))
 
 ;;; NIP-19
