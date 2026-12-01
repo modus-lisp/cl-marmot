@@ -50,16 +50,23 @@ environment:
           ((or (null modus) (string= modus ""))
            (format *error-output* "marmot-modus: set MODUS to the modus binary~%") 1)
           (t
-           (handler-case
-               (let ((p (uiop:launch-program
-                         (list "env" (format nil "MARMOT_ARGV=~a"
-                                             (json-simple:stringify (coerce args 'vector)))
-                               modus "--script" (namestring *cli-file*))
-                         :output :stream :error-output :output)))
-                 (loop for line = (read-line (uiop:process-info-output p) nil)
-                       while line
-                       unless (noise-p line) do (write-line line) (finish-output))
-                 (uiop:wait-process p))
-             (error (e) (format *error-output* "marmot-modus: ~a~%" e) 1))))))
+           ;; Each stream filtered to its own: stdout as it comes, stderr (a file, so the two
+           ;; pipes cannot deadlock one reader) when the child is done.  Merging them put a
+           ;; usage error on stdout.
+           (uiop:with-temporary-file (:pathname err :keep nil)
+             (handler-case
+                 (let ((p (uiop:launch-program
+                           (list "env" (format nil "MARMOT_ARGV=~a"
+                                               (json-simple:stringify (coerce args 'vector)))
+                                 modus "--script" (namestring *cli-file*))
+                           :output :stream :error-output err :if-error-output-exists :supersede)))
+                   (loop for line = (read-line (uiop:process-info-output p) nil)
+                         while line
+                         unless (noise-p line) do (write-line line) (finish-output))
+                   (prog1 (uiop:wait-process p)
+                     (dolist (line (uiop:read-file-lines err))
+                       (unless (noise-p line) (write-line line *error-output*)))
+                     (finish-output *error-output*)))
+               (error (e) (format *error-output* "marmot-modus: ~a~%" e) 1)))))))
 
 (uiop:quit (main (uiop:command-line-arguments)))
