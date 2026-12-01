@@ -1,11 +1,21 @@
-#!/bin/sh
-# marmot — the cl-marmot command line client (SBCL).
-# Dependencies: the modus-lisp libraries (natrium, secp256k1-fast, seal,
-# cl-nostr) in $MODUS_LISP, ../modus-lisp or ~/modus-lisp, and Quicklisp for
-# cl-nostr's own dependencies.  See load-deps.lisp.
-here="$(cd "$(dirname "$0")/.." && pwd)"
-exec sbcl --noinform --non-interactive --no-userinit \
-  --load "$here/load-deps.lisp" \
-  --eval "(let ((*standard-output* (make-broadcast-stream)) (*error-output* (make-broadcast-stream))) (handler-bind ((warning (function muffle-warning))) (ql:quickload :cl-marmot :silent t)))" \
-  --eval '(sb-ext:exit :code (marmot:cli-main (rest sb-ext:*posix-argv*)) :abort t)' \
-  --end-toplevel-options "$@"
+":" ; exec "${LISP:-sbcl}" --script "$0" "$@"
+;;;; bin/marmot — the cl-marmot command line client.  `bin/marmot --help'.
+;;;;
+;;;; The first line is for sh: it runs this file with $LISP (default sbcl).  To Lisp it is
+;;;; a string and a comment, so the file is also plain Lisp: LOAD it in a running image.
+;;;; The siblings (natrium, secp256k1-fast, seal, cl-nostr, ...) are found beside this
+;;;; checkout; Quicklisp supplies bordeaux-threads and cl-base64.
+
+(require :asdf)
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  ;; the repo's parent: the workspace, or CI's checkout directory with the siblings
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
+(handler-bind ((warning #'muffle-warning))
+  (let ((*standard-output* (make-broadcast-stream)) (*error-output* (make-broadcast-stream)))
+    (asdf:load-system "cl-marmot")))
+
+(uiop:quit (uiop:symbol-call '#:marmot '#:main (uiop:command-line-arguments)))

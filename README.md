@@ -14,8 +14,7 @@ and the Marmot protocol in plain Common Lisp, on the [modus-lisp](https://github
 | [seal](https://github.com/modus-lisp/seal) | AES-GCM, and TLS 1.3 with certificate validation for `wss://` relays |
 | [cl-nostr](https://github.com/modus-lisp/cl-nostr) | NIP-01 events, NIP-19, NIP-44, NIP-59, the relay pool |
 
-cl-nostr in turn uses a few Quicklisp systems (ironclad, cl-base64, jzon, bordeaux-threads). `load-deps.lisp` finds the
-modus-lisp checkouts (`$MODUS_LISP`, `../modus-lisp` or `~/modus-lisp`) and Quicklisp. Marmot's Welcome travels as a
+cl-nostr in turn uses two Quicklisp systems (cl-base64, bordeaux-threads). Marmot's Welcome travels as a
 kind-444 NIP-59 rumor, which needs cl-nostr's `wrap-rumor`/`unwrap-rumor` (branch `marmot-rumors`).
 
 ## Status
@@ -51,32 +50,36 @@ primitive, run through cl-marmot's crypto bridge against the libraries above (FI
 McGrew–Viega GCM, all 19 BIP-340 rows), and the NIP-44 v2 vectors run against cl-nostr.
 
 ```
-test/fetch-vectors.sh          # the MLS WG and NIP-44 vectors, pinned and checksummed
-./run-tests.sh                 # 63 tests, 11,037 checks
+test/fetch-vectors.sh          # the MLS WG and NIP-44 vectors, pinned and checksummed (once)
+bin/test                       # 66 tests, 11,058 checks, offline, about 30 s; exits 0 only if all pass
 WN_BIN=/path/to/wn-dir test/interop/run-wn-interop.sh
 ```
 
 The external vectors are fetched rather than vendored (their repositories declare no licence); a missing vector
-file fails the suite rather than skipping it.
+file fails the suite rather than skipping it. `bin/test` runs `(asdf:test-system "cl-marmot")` on `$LISP` (default
+`sbcl`); from a REPL, `(cl-marmot/test:run-tests :only "MEDIA" :verbose t)` runs the tests whose names contain a
+substring. The `wn` interop harnesses need a Rust build of `wn`, `nak` and a local relay, so they stay out of
+`bin/test` and are run by hand.
 
 ## Installing
 
-cl-marmot runs on SBCL. It needs five [modus-lisp](https://github.com/modus-lisp) libraries, checked out next to it
-(or anywhere, with `MODUS_LISP` pointing at their parent directory), and [Quicklisp](https://www.quicklisp.org/) for
-`bordeaux-threads` and `cl-base64`:
+cl-marmot runs on SBCL. It needs a few [modus-lisp](https://github.com/modus-lisp) libraries checked out next to
+it, and [Quicklisp](https://www.quicklisp.org/) for `bordeaux-threads` and `cl-base64`. `bin/marmot` and `bin/test`
+find the libraries beside the checkout; `$LISP` picks the Lisp they run on (default `sbcl`):
 
 ```sh
 mkdir modus-lisp && cd modus-lisp
-for repo in cl-marmot natrium secp256k1-fast seal cl-nostr json-simple; do
+for repo in cl-marmot natrium secp256k1-fast seal cl-nostr json-simple cl-transport cram bobbin; do
   git clone https://github.com/modus-lisp/$repo.git
 done
 cd cl-marmot
-test/fetch-vectors.sh && ./run-tests.sh      # optional: the test suite
-bin/marmot help
+test/fetch-vectors.sh && bin/test           # optional: the test suite
+bin/marmot --help
 ```
 
-From Lisp: `(load "load-deps.lisp")` (it loads Quicklisp and registers the siblings), then
-`(ql:quickload :cl-marmot)`.
+From Lisp: `(load "load-deps.lisp")` (it loads Quicklisp and registers the siblings, looking in `$MODUS_LISP`,
+beside this checkout, `../modus-lisp` and `~/modus-lisp`), then `(ql:quickload :cl-marmot)`. The command is
+`(marmot:main '("whoami"))` there: it takes the argument list and returns the exit code.
 
 ## Lisp API
 
@@ -137,7 +140,10 @@ bin/marmot fetch 1e81d2b5 9f3c0a 0 --out ~/Downloads/   # attachment 0 of messag
 
 Whatever process holds the account — `marmot daemon`, `marmot watch` (the same, printing what arrives), or an
 application that called `marmot:start` — listens on `$MARMOT_HOME/marmot.sock` (owner-only). Other `marmot`
-commands find it and run inside that process instead of failing on the lock. `bin/marmot help` lists every command.
+commands find it and run inside that process instead of failing on the lock. `bin/marmot --help` lists every command
+and the environment variables it reads (`MARMOT_HOME`, `MARMOT_RELAY_TRANSPORT`, `MARMOT_ALLOW_LOOPBACK_MEDIA`,
+`LISP`). `--help` exits 0; a missing or unknown command prints the usage on stderr and exits 2; a failure prints a
+message and exits 1.
 The account file holds every secret the account has and is written owner-only.
 
 ## Security
@@ -160,7 +166,8 @@ src/marmot/   app components, KeyPackages (kind 30443), group validation, kind 4
               convergence, encrypted media (policy, imeta, keys)
 src/client/   account orchestration, persistent store, account lock, Blossom upload/fetch
 src/api.lisp  the public MARMOT package
-src/cli.lisp  the `marmot` command line and its socket
+src/cli.lisp  the `marmot` command line and its socket (MARMOT:MAIN)
+bin/          marmot, marmot-modus, test: Lisp files the shell runs on $LISP
 test/         unit tests, MLS/NIP-44 vectors, wn interop harnesses (protocol, media, scale)
 ```
 
@@ -173,7 +180,8 @@ test/         unit tests, MLS/NIP-44 vectors, wn interop harnesses (protocol, me
   notifications, NIP-46 remote signers, disbanding, and agent text streams beyond the receive-role fallback.
 - **Large groups**: we only commit other members' SelfRemove proposals in chats of 8 or fewer
   (`*auto-commit-max-members*`); in larger chats an admin's own client is expected to do it, so we do not race it.
-- **Modus**: `bin/marmot-modus` (with `MODUS=/path/to/modus`) runs each command in a Modus process, and the wn
+- **Modus**: `bin/marmot-modus` (with `MODUS=/path/to/modus`; it runs on `$LISP` and starts Modus) runs each
+  command in a Modus process, and the wn
   interop suite passes 22 of 22 that way (`MARMOT_CMD=bin/marmot-modus test/interop/run-wn-interop.sh`) on a
   Modus with the comparison/COERCE/PARSE-INTEGER/TYPEP fixes from its `cmp-type-error` branch.  It is
   single-threaded there: Modus gives each native thread its own heap, so cl-nostr's threaded relay pool and

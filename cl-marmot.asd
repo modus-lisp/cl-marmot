@@ -47,10 +47,11 @@
                    (:file "store")
                    (:file "media")))
      (:file "api")
-     (:file "cli")))))
+     (:file "cli"))))   ; the `marmot' command (bin/marmot): MARMOT:MAIN returns an exit code
+  :in-order-to ((test-op (test-op #:cl-marmot/test))))
 
 (asdf:defsystem #:cl-marmot/test
-  :description "cl-marmot's tests.  Run test/fetch-vectors.sh first."
+  :description "cl-marmot's tests.  Run test/fetch-vectors.sh first, then bin/test."
   :depends-on (#:cl-marmot)
   :serial t
   :components
@@ -64,4 +65,10 @@
                  (:file "marmot-tests")
                  (:file "group-tests")
                  (:file "convergence-tests")
-                 (:file "media-tests")))))
+                 (:file "media-tests")
+                 (:file "cli-tests"))))   ; bin/marmot's arguments, in the image
+  ;; RUN-TESTS returns NIL on a failure, and test-op ignores what PERFORM returns, so
+  ;; the failure has to be an error here or `asdf:test-system' passes anyway.
+  :perform (test-op (o c)
+             (unless (uiop:symbol-call '#:cl-marmot/test '#:run-tests :verbose t)
+               (error "cl-marmot: the test suite failed"))))

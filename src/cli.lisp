@@ -8,25 +8,48 @@
 
 (in-package #:marmot)
 
-(defparameter *usage* "usage:
-  marmot init [--relay URL]... [--name NAME] [--nsec NSEC]
-  marmot daemon                      hold the account: sync in the background and
-                                     serve the other commands over a socket
-  marmot watch [SECONDS]             like daemon, printing what arrives
-  marmot whoami | sync | chats | keypackage
-  marmot create NAME [WHO...]        marmot invite CHAT WHO...
-  marmot send CHAT TEXT...           marmot messages CHAT [N]
-  marmot members CHAT                marmot rename CHAT NAME
-  marmot remove CHAT WHO...          marmot self-update CHAT
-  marmot promote CHAT WHO            marmot demote CHAT WHO
-  marmot leave CHAT
-  marmot send-file CHAT FILE... [--caption TEXT] [--type MIME] [--server URL]
-  marmot fetch CHAT MESSAGE [INDEX] [--out PATH]
-                                     MESSAGE is a message id or a prefix of one
+(defparameter *usage* "usage: marmot COMMAND [ARGS...]
+
+A Marmot client: end-to-end encrypted group chats (MLS over Nostr relays), the
+protocol White Noise speaks.  `marmot init' makes an account; while `marmot daemon'
+or `marmot watch' holds it, the other commands run inside that process.
+
+commands:
+  init [--relay URL]... [--name NAME] [--nsec NSEC]
+  daemon                      hold the account: sync in the background and
+                              serve the other commands over a socket
+  watch [SECONDS]             like daemon, printing what arrives
+  whoami | sync | chats | keypackage
+  create NAME [WHO...]        invite CHAT WHO...
+  send CHAT TEXT...           messages CHAT [N]
+  members CHAT                rename CHAT NAME
+  remove CHAT WHO...          self-update CHAT
+  promote CHAT WHO            demote CHAT WHO
+  leave CHAT
+  send-file CHAT FILE... [--caption TEXT] [--type MIME] [--server URL]
+  fetch CHAT MESSAGE [INDEX] [--out PATH]
+                              MESSAGE is a message id or a prefix of one
+  help                        this text
 WHO is an npub, a hex pubkey or a NIP-05 address (name@domain).
 CHAT is a chat id, a unique prefix of one, or a chat name.
-State: $MARMOT_HOME/account.sexp (default ~/.local/share/cl-marmot/)
+
+options:
+  -h, --help                  this text
+
+environment:
+  MARMOT_HOME                 the account's directory (default ~/.local/share/cl-marmot/);
+                              the account is MARMOT_HOME/account.sexp
+  MARMOT_RELAY_TRANSPORT      pool (cl-nostr's threaded relay pool, the default on
+                              SBCL) or direct (synchronous, the default on Modus)
+  MARMOT_ALLOW_LOOPBACK_MEDIA 1 to allow Blossom servers on loopback addresses
+  LISP                        the Lisp bin/marmot runs on (default: sbcl)
 ")
+
+(defparameter *commands*
+  '("init" "daemon" "watch" "whoami" "sync" "chats" "groups" "keypackage" "create" "invite"
+    "send" "messages" "members" "rename" "remove" "self-update" "promote" "demote" "leave"
+    "send-file" "fetch")
+  "Every command MAIN accepts, besides help.")
 
 (defun %out (fmt &rest args) (apply #'format t fmt args) (finish-output))
 
@@ -148,7 +171,7 @@ the exit code."
          (dolist (m (chat-members c))
            (%out "~A  ~A~:[~; (admin)~]~:[~; (you)~]~%" (%npub m) (display-name client m)
                  (member m (chat-admins c) :test #'string=) (string= m (pubkey client))))))
-      (t (error 'marmot-error :message (format nil "unknown command ~S (try `marmot help`)" cmd))))
+      (t (error 'marmot-error :message (format nil "unknown command ~S (try `marmot --help`)" cmd))))
     0)))
 
 ;;; ---------------------------------------------------------------------------
@@ -234,10 +257,28 @@ nothing is listening."
 ;;; ---------------------------------------------------------------------------
 ;;; Entry point
 
+(defun main (args)
+  "The `marmot` command: run ARGS (a list of strings) and RETURN the exit code, never
+quitting.  bin/marmot quits with it; a Lisp machine calls (marmot:main '(\"--help\")).
+--help prints usage on stdout (0); a missing or unknown command prints it on stderr (2);
+a failure prints a message (1)."
+  (let ((cmd (first args)))
+    (cond ((member cmd '("help" "-h" "--help") :test #'equal)
+           (%out "~A" *usage*) 0)
+          ((not (member cmd *commands* :test #'equal))
+           (format *error-output* "marmot: ~:[no command given~;~:*unknown command ~S~]~%~%~A"
+                   cmd *usage*)
+           (finish-output *error-output*)
+           2)
+          (t (handler-case (%cli args)
+               (error (c)
+                 (finish-output)
+                 (format *error-output* "marmot: ~A~%" c) (finish-output *error-output*)
+                 1))))))
+
 (defun cli-main (args)
-  "The `marmot` command: run ARGS (a list of strings), return the exit code."
-  (handler-case (%cli args)
-    (error (c) (%out "error: ~A~%" c) 1)))
+  "MAIN under its old name (modus/marmot-cli.lisp and older callers)."
+  (main args))
 
 (defun %hold (client seconds print)
   "Run as the account's owner: background sync + socket, until SECONDS pass (or forever)."
@@ -272,7 +313,6 @@ nothing is listening."
   (let* ((args (if args (%absolute-paths args) args))
          (cmd (first args)) (rest (rest args)) (home (default-home)))
     (cond
-      ((or (null cmd) (member cmd '("help" "-h" "--help") :test #'string=)) (%out "~A" *usage*) 0)
       ((string= cmd "init")
        (multiple-value-bind (flags) (%parse-flags rest)
          (let ((client (create-account :home home

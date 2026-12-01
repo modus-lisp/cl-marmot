@@ -1,0 +1,25 @@
+":" ; exec "${LISP:-sbcl}" --script "$0" "$@"
+;;;; bin/test — cl-marmot's tests, offline: the crypto bridge against FIPS/RFC/BIP-340
+;;;; vectors, the MLS working group's interop vectors, NIP-44, Marmot's group, convergence
+;;;; and media rules, and the command's usage.  Needs test/fetch-vectors.sh run once.
+;;;; Exits 0 only if every check passed.  `bin/test --help'.
+
+(require :asdf)
+(when (intersection (uiop:command-line-arguments) '("-h" "--help") :test #'string=)
+  (format t "usage: bin/test~%~%Run cl-marmot's offline test suite.  No network, but the MLS and~%~
+             NIP-44 vectors must be fetched first, once: test/fetch-vectors.sh~%~%~
+             environment:~%  LISP               the Lisp to run on (default: sbcl)~%  ~
+             CL_MARMOT_VECTORS  the vector directory (default: test/vectors/)~%")
+  (uiop:quit 0))
+
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
+
+(uiop:quit (handler-case (progn (handler-bind ((warning #'muffle-warning))
+                                  (asdf:test-system "cl-marmot"))
+                                (format t "~&cl-marmot: every test passed~%") 0)
+             (error (e) (format t "~&cl-marmot: FAILED: ~a~%" e) 1)))
