@@ -276,10 +276,6 @@ a failure prints a message (1)."
                  (format *error-output* "marmot: ~A~%" c) (finish-output *error-output*)
                  1))))))
 
-(defun cli-main (args)
-  "MAIN under its old name (modus/marmot-cli.lisp and older callers)."
-  (main args))
-
 (defun %hold (client seconds print)
   "Run as the account's owner: background sync + socket, until SECONDS pass (or forever)."
   (when print (add-handler client (lambda (e) (let ((*client* client)) (%print-event e)))))

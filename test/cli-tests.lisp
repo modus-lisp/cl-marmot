@@ -31,21 +31,3 @@
     (is (string= out "") "no command: nothing on stdout")
     (is (search "usage: marmot" err) "no command: usage on stderr")))
 
-;;; bin/marmot-modus is a launcher on the host Lisp that starts a Modus process, so its
-;;; body lives in the file, not the system: run it the way a person does, on $LISP.
-(deftest cli-marmot-modus-launcher ()
-  (flet ((run (&rest args)
-           (multiple-value-bind (out err code)
-               (uiop:run-program (list* (or (uiop:getenv "LISP") "sbcl") "--script"
-                                        (namestring (asdf:system-relative-pathname
-                                                     "cl-marmot" "bin/marmot-modus"))
-                                        args)
-                                 :output :string :error-output :string :ignore-error-status t)
-             (values code out err))))
-    (multiple-value-bind (code out) (run "--help")
-      (is (eql code 0) "marmot-modus --help: exit 0")
-      (is (eql 0 (search "usage: marmot-modus" out)) "marmot-modus --help: usage on stdout"))
-    (multiple-value-bind (code out err) (run)
-      (is (eql code 2) "marmot-modus with no command: exit 2")
-      (is (string= out "") "marmot-modus with no command: nothing on stdout")
-      (is (search "usage: marmot-modus" err) "marmot-modus with no command: usage on stderr"))))

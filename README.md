@@ -167,7 +167,7 @@ src/marmot/   app components, KeyPackages (kind 30443), group validation, kind 4
 src/client/   account orchestration, persistent store, account lock, Blossom upload/fetch
 src/api.lisp  the public MARMOT package
 src/cli.lisp  the `marmot` command line and its socket (MARMOT:MAIN)
-bin/          marmot, marmot-modus, test: Lisp files the shell runs on $LISP
+bin/          marmot, test: Lisp files the shell runs on $LISP
 test/         unit tests, MLS/NIP-44 vectors, wn interop harnesses (protocol, media, scale)
 ```
 
@@ -180,9 +180,8 @@ test/         unit tests, MLS/NIP-44 vectors, wn interop harnesses (protocol, me
   notifications, NIP-46 remote signers, disbanding, and agent text streams beyond the receive-role fallback.
 - **Large groups**: we only commit other members' SelfRemove proposals in chats of 8 or fewer
   (`*auto-commit-max-members*`); in larger chats an admin's own client is expected to do it, so we do not race it.
-- **Modus**: `bin/marmot-modus` (with `MODUS=/path/to/modus`; it runs on `$LISP` and starts Modus) runs each
-  command in a Modus process, and the wn
-  interop suite passes 22 of 22 that way (`MARMOT_CMD=bin/marmot-modus test/interop/run-wn-interop.sh`) on a
+- **Modus**: `LISP=/path/to/modus bin/marmot ...` runs a command on Modus, like any other Lisp, and the wn
+  interop suite passed 22 of 22 on Modus (then through a separate launcher, since removed) on a
   Modus with the comparison/COERCE/PARSE-INTEGER/TYPEP fixes from its `cmp-type-error` branch.  It is
   single-threaded there: Modus gives each native thread its own heap, so cl-nostr's threaded relay pool and
   `marmot daemon` cannot run; relays are reached with the synchronous `:direct` transport instead.  Each command

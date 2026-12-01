@@ -65,10 +65,7 @@ jobs:
         working-directory: cl-marmot
         run: bin/test
 
-      # The commands a person types, started the way they start them.  bin/marmot-modus
-      # needs a Modus binary to do anything, but its --help runs on $LISP.
+      # The command a person types, started the way they start it.
       - name: Commands
         working-directory: cl-marmot
-        run: |
-          bin/marmot --help
-          bin/marmot-modus --help
+        run: bin/marmot --help

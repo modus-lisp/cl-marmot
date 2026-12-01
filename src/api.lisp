@@ -48,7 +48,7 @@
    #:event #:event-type #:event-chat #:event-message #:event-account #:event-epoch #:event-name
    #:event-reason #:event-commit #:event-message-id #:event-target-id #:event-invitees
    ;; the CLI socket and entry point
-   #:socket-path #:serve #:stop-serving #:run-command #:main #:cli-main
+   #:socket-path #:serve #:stop-serving #:run-command #:main
    ;; conditions
    #:marmot-error #:account-in-use))
 
