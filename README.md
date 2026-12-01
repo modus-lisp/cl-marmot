@@ -78,7 +78,7 @@ bin/marmot --help
 ```
 
 From Lisp: `(load "load-deps.lisp")` (it loads Quicklisp and registers the siblings, looking in `$MODUS_LISP`,
-beside this checkout, `../modus-lisp` and `~/modus-lisp`), then `(ql:quickload :cl-marmot)`. The command is
+beside this checkout, `../modus-lisp` and `~/modus-lisp`), then `(require :cl-marmot)`. The command is
 `(marmot:main '("whoami"))` there: it takes the argument list and returns the exit code.
 
 ## Lisp API
@@ -86,7 +86,7 @@ beside this checkout, `../modus-lisp` and `~/modus-lisp`), then `(ql:quickload :
 The public API is the `MARMOT` package (`src/api.lisp`):
 
 ```lisp
-(load "load-deps.lisp") (ql:quickload :cl-marmot)
+(load "load-deps.lisp") (require :cl-marmot)
 
 (marmot:with-account (c)                       ; $MARMOT_HOME or ~/.local/share/cl-marmot/
   (marmot:add-handler c (lambda (e)

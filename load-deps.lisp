@@ -3,7 +3,7 @@
 ;;;; cl-marmot needs the modus-lisp libraries natrium, secp256k1-fast, seal,
 ;;;; cl-nostr, json-simple, cl-transport and bobbin (looked for in $MODUS_LISP,
 ;;;; beside this checkout, in ../modus-lisp and in ~/modus-lisp), and Quicklisp
-;;;; for bordeaux-threads and cl-base64.  Load this file, then (ql:quickload :cl-marmot).  bin/marmot and
+;;;; for bordeaux-threads and cl-base64.  Load this file, then (require :cl-marmot).  bin/marmot and
 ;;;; bin/test don't use it: they point ASDF at this checkout's parent directory.
 
 (let ((setup (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
